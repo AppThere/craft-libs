@@ -4,6 +4,16 @@ All crates share the workspace version. See [the versioning policy](docs/version
 
 ## Unreleased
 
+### craft-loki-ffi: the C ABI of the Loki front ends, shared
+
+- New crate. The six C functions every Loki Kotlin Multiplatform front end calls (`loki_session_new`,
+  `loki_session_free`, `loki_call`, `loki_string_free`, `loki_render_page`, `loki_buffer_free`) and the
+  `loki.commandState`, `loki.uiRequests` and `loki.surface` methods, once for every app. Each app had the
+  same `ffi/src/lib.rs`. An app implements `LokiApp` and expands `export_c_abi!`, which defines the functions
+  in its own crate, so this crate holds no `unsafe`. `c_abi_tests!` expands the tests each app's C ABI must
+  pass: hostile arguments, the command listing and `loki.commandState` the kit reads, the rendered surface,
+  and the Kotlin command fixture.
+
 ### craft-color-ui, craft-ui-panels: the Color panel keeps its size in a flyout
 
 - The Recent Colors of a `FillStroke` `ColorPanel` in a dock flyout take the panel's width. They took the width of one
