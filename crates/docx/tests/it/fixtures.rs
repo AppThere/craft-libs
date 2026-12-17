@@ -5208,7 +5208,7 @@ fn body_level_equation_is_kept() {
     let ps = paras(&d);
     assert_eq!(ps.len(), 4, "{:?}", ps.iter().map(|p| p.plain_text()).collect::<Vec<_>>());
     assert_eq!(equations(ps[1]), vec![("a=b".to_string(), true)]);
-    assert_eq!(equations(ps[2]), vec![("c".to_string(), false)]);
+    assert_eq!(equations(ps[2]), vec![("c".to_string(), true)], "alone in its paragraph, it is display math");
 }
 
 /// #1273: an equation guarded by markup compatibility (`Requires="m"`) is read as an equation,
@@ -5219,8 +5219,26 @@ fn equation_in_alternate_content_is_read() {
         r#"<w:p><mc:AlternateContent {M_NS}><mc:Choice Requires="m"><m:oMath><m:r><m:t>x+1</m:t></m:r></m:oMath></mc:Choice><mc:Fallback><w:r><w:t>[picture]</w:t></w:r></mc:Fallback></mc:AlternateContent></w:p>"#
     ));
     let p = paras(&d)[0];
-    assert_eq!(equations(p), vec![("x+1".to_string(), false)]);
+    assert_eq!(equations(p), vec![("x+1".to_string(), true)]);
     assert!(!p.plain_text().contains("[picture]"));
+}
+
+/// Word draws an equation that is all its paragraph holds as display math, without an
+/// `m:oMathPara` too, and a bookmark around it doesn't change that; beside text it is inline.
+#[test]
+fn an_equation_alone_in_its_paragraph_is_display_math() {
+    let eq = |t: &str| format!("<m:oMath><m:r><m:t>{t}</m:t></m:r></m:oMath>");
+    let d = read_body(&format!(
+        r#"<w:p {M_NS}>{}</w:p><w:p {M_NS}><w:bookmarkStart w:id="0" w:name="eq"/>{}<w:bookmarkEnd w:id="0"/></w:p><w:p {M_NS}><w:r><w:t>so </w:t></w:r>{}</w:p>"#,
+        eq("x"),
+        eq("y"),
+        eq("z"),
+    ));
+    let ps = paras(&d);
+    let display = |i: usize| equations(ps[i]).first().map(|e| e.1);
+    assert_eq!(display(0), Some(true), "alone");
+    assert_eq!(display(1), Some(true), "beside only a bookmark");
+    assert_eq!(display(2), Some(false), "beside text");
 }
 
 /// A fill's `a:alpha` is its opacity: a translucent white wash over a picture stayed opaque and

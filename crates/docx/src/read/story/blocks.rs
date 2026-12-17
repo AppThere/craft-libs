@@ -272,6 +272,7 @@ impl Reader<'_> {
         para.text = pb.text;
         para.runs = pb.runs;
         para.objects = pb.objects;
+        display_lone_equation(&mut para);
         // Paragraph boundaries inside an instruction are hidden with the field code.
         // The result paragraph still takes a line, even when its cached text is empty.
         if sc.fields.iter().any(|f| f.phase == Phase::Instr) && para.plain_text().is_empty() {
@@ -524,4 +525,18 @@ fn grid_from_cells(table: &Table) -> Vec<f32> {
         }
     }
     grid.into_iter().map(|w| w.unwrap_or(72.0).clamp(MIN_GRID_COL, crate::units::MAX_LEN_PT)).collect()
+}
+
+/// Word draws an equation that is all its paragraph holds as a display equation, in an
+/// `m:oMathPara` or not: an equation is inline only beside other text. Markers such as bookmarks
+/// and comment ranges are not text. Source: Microsoft's Office math blog, "The Math Paragraph"
+/// (Murray Sargent), which defines a math zone that fills its whole paragraph as display math.
+fn display_lone_equation(para: &mut Paragraph) {
+    if para.text.chars().any(|c| c != craft_wordmodel::para::OBJ) {
+        return;
+    }
+    let mut shown = para.objects.iter_mut().filter(|o| !o.is_marker());
+    if let (Some(InlineObject::Equation { display, .. }), None) = (shown.next(), shown.next()) {
+        *display = true;
+    }
 }
